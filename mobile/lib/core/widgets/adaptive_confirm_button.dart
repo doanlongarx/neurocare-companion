@@ -229,11 +229,11 @@ class _AdaptiveConfirmButtonState extends State<AdaptiveConfirmButton> {
                           ),
                         ),
                         Text(
-                          'Nhấn giữ ${secLabel}s để xác nhận (lọc rung tay)',
+                          'Nhấn giữ ${secLabel}s',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 17,
                             fontWeight: FontWeight.w600,
-                            color: p.ctaPrimaryFg.withValues(alpha: 0.9),
+                            color: p.ctaPrimaryFg.withValues(alpha: 0.88),
                           ),
                         ),
                       ],

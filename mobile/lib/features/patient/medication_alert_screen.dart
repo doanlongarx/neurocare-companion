@@ -274,11 +274,11 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
               decoration: BoxDecoration(
                 color: p.cautionBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.cautionBorder, width: 2),
+                border: Border.all(color: p.cautionBorder, width: 1.5),
               ),
               child: Text(
-                'Lưu ý đổi hãng/lô thuốc: Hình dạng hoặc màu sắc viên thuốc này vừa được người thân cập nhật ảnh mới${item.manufacturerBatchNote != null ? ' (${item.manufacturerBatchNote})' : ''}.',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.cautionFg),
+                'Viên thuốc mẫu mới${item.manufacturerBatchNote != null ? ': ${item.manufacturerBatchNote}' : ''}',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.cautionFg),
               ),
             ),
           ],
@@ -379,7 +379,7 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                 onPressed: () => setState(() => _showPackPhoto[item.id] = !showPack),
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(
-                  showPack ? 'Quay lại ảnh VIÊN THUỐC' : 'Xem ảnh VỈ / LỌ THUỐC',
+                  showPack ? 'Xem ảnh viên thuốc' : 'Xem ảnh vỉ / lọ',
                   style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -405,11 +405,11 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                   Expanded(
                     child: Text(
                       item.actualTakenAtUtc != null
-                          ? 'Đã xác nhận lúc ${TimeOfDay.fromDateTime(item.actualTakenAtUtc!.toLocal()).format(context)}. (Đã khóa chống uống trùng)'
-                          : 'Đã xác nhận uống thuốc này. (Đã khóa chống uống trùng)',
+                          ? 'Đã uống lúc ${TimeOfDay.fromDateTime(item.actualTakenAtUtc!.toLocal()).format(context)}'
+                          : 'Đã uống xong',
                       style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
                         color: p.confirmedFg,
                       ),
                     ),
@@ -432,16 +432,16 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                 children: [
                   Text(
                     item.missedDoseDoctorInstruction?.trim().isNotEmpty == true
-                        ? 'Hướng dẫn đã lưu từ bác sĩ / dược sĩ cho thuốc này:'
-                        : 'Cảnh báo an toàn quá giờ uống thuốc:',
+                        ? 'Lời dặn bác sĩ:'
+                        : 'Quá giờ uống:',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: p.cautionFg),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     item.missedDoseDoctorInstruction?.trim().isNotEmpty == true
                         ? item.missedDoseDoctorInstruction!.trim()
                         : AppCopy.missedDoseSafeDefault,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.cautionFg, height: 1.4),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.cautionFg, height: 1.35),
                   ),
                   const SizedBox(height: 16),
                   if (caregiverPhone != null)
@@ -452,8 +452,8 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                         height: 76,
                         child: ElevatedButton.icon(
                           onPressed: () => _callContact(caregiverPhone),
-                          icon: const Icon(Icons.phone_in_talk, size: 32),
-                          label: const Text('Gọi Người chăm sóc', style: TextStyle(fontSize: 24)),
+                          icon: const Icon(Icons.phone_in_talk, size: 30),
+                          label: const Text('Gọi người nhà', style: TextStyle(fontSize: 24)),
                         ),
                       ),
                     ),
@@ -466,23 +466,23 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                         child: OutlinedButton.icon(
                           onPressed: () => _callContact(doctorPhone),
                           icon: const Icon(Icons.local_hospital, size: 28),
-                          label: const Text('Gọi Bác sĩ / Dược sĩ', style: TextStyle(fontSize: 22)),
+                          label: const Text('Gọi bác sĩ', style: TextStyle(fontSize: 22)),
                         ),
                       ),
                     ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   SizedBox(
                     width: double.infinity,
-                    height: 76,
+                    height: 72,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: p.cautionBorder, width: 2.5),
+                        side: BorderSide(color: p.cautionBorder, width: 2),
                       ),
                       onPressed: () => _recordLateTimeFlow(item),
-                      icon: Icon(Icons.access_time_filled, color: p.cautionFg, size: 28),
+                      icon: Icon(Icons.access_time_filled, color: p.cautionFg, size: 26),
                       label: Text(
-                        'Ghi nhận giờ đã uống thực tế',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.cautionFg),
+                        'Ghi giờ đã uống',
+                        style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: p.cautionFg),
                       ),
                     ),
                   ),
@@ -506,7 +506,7 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
             ),
           ] else ...[
             AdaptiveConfirmButton(
-              label: 'ĐÃ UỐNG THUỐC NÀY',
+              label: 'ĐÃ UỐNG',
               gestureType: widget.accessibility.gestureType,
               holdDurationMs: widget.accessibility.holdDurationMs,
               hapticEnabled: widget.accessibility.hapticEnabled,
@@ -548,8 +548,8 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                   onPressed: _replayCaregiverVoice,
                   icon: const Icon(Icons.volume_up_rounded, size: 34),
                   label: const Text(
-                    'Nghe lại lời nhắc của người thân',
-                    style: TextStyle(fontSize: 22),
+                    'Nghe lời nhắc',
+                    style: TextStyle(fontSize: 24),
                   ),
                 ),
               ),
@@ -595,7 +595,7 @@ class _MedicationAlertScreenState extends State<MedicationAlertScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.home_rounded, size: 34),
-                  label: const Text('Xong — Về màn hình chính', style: TextStyle(fontSize: 26)),
+                  label: const Text('Xong', style: TextStyle(fontSize: 28)),
                 ),
               ),
             ],

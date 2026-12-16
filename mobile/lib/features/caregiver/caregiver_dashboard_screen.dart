@@ -622,7 +622,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
       padding: const EdgeInsets.all(14),
       color: p.softAlertBg,
       child: Text(
-        '⚠️ Giám sát từ xa hiện đang gián đoạn do sự cố kết nối máy chủ${since.isNotEmpty ? ' (từ $since)' : ''}. Chuông nhắc cục bộ trên máy bệnh nhân vẫn hoạt động bình thường, nhưng bạn sẽ KHÔNG nhận được cảnh báo quên thuốc lúc này. Vui lòng chủ động gọi/kiểm tra trực tiếp.',
+        '⚠️ Mất kết nối máy chủ${since.isNotEmpty ? ' từ $since' : ''}. Chuông máy người bệnh vẫn reo bình thường — hãy gọi hỏi trực tiếp.',
         style: TextStyle(color: p.softAlertFg, fontSize: 15, fontWeight: FontWeight.w800),
       ),
     );
@@ -632,7 +632,6 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
     final sync = _scheduleData?['syncStatus'] as Map<String, dynamic>?;
     if (sync == null) return const SizedBox.shrink();
     final state = sync['syncBannerState'] as String? ?? 'NO_DEVICE_PAIRED';
-    final sVer = sync['serverScheduleVersion'] ?? 1;
     final dVer = sync['deviceAppliedVersion'] ?? 0;
 
     Color bg = p.surface;
@@ -642,22 +641,22 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
       case 'APPLIED':
         bg = p.confirmedBg;
         fg = p.confirmedFg;
-        text = '✓ Máy bệnh nhân đã áp dụng lịch mới nhất (v$dVer).';
+        text = '✓ Máy người bệnh đã nhận lịch mới (v$dVer)';
         break;
       case 'PENDING_APPLY':
         bg = p.cautionBg;
         fg = p.cautionFg;
-        text = '⏳ CHƯA ÁP DỤNG lên máy bệnh nhân (máy chủ v$sVer — máy bệnh nhân đang chạy lịch cũ v$dVer).';
+        text = '⏳ Chưa áp dụng trên máy người bệnh (đang chạy v$dVer)';
         break;
       case 'APPLY_OVERDUE':
         bg = p.softAlertBg;
         fg = p.softAlertFg;
-        text = '⚠️ QUÁ HẠN ĐỒNG BỘ: Máy bệnh nhân VẪN ĐANG CHẠY LỊCH CŨ (v$dVer thay vì v$sVer). Vui lòng kiểm tra mạng hoặc mở app trên máy bệnh nhân!';
+        text = '⚠️ Quá hạn đồng bộ — máy người bệnh vẫn chạy lịch cũ (v$dVer)!';
         break;
       default:
         bg = p.cautionBg;
         fg = p.cautionFg;
-        text = 'Chưa ghép đôi máy Bệnh nhân nào. Sang tab "Nhóm & Cài đặt" để tạo mã QR ghép đôi.';
+        text = 'Chưa kết nối máy người bệnh — sang mục Gia đình để tạo QR.';
     }
 
     return Container(
@@ -1245,9 +1244,9 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
               selectedIndex: _tabIndex,
               onDestinationSelected: (i) => setState(() => _tabIndex = i),
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.monitor_heart), label: 'Giám sát'),
-                NavigationDestination(icon: Icon(Icons.medication), label: 'Thuốc & Lịch'),
-                NavigationDestination(icon: Icon(Icons.people_alt), label: 'Nhóm & Cài đặt'),
+                NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), selectedIcon: Icon(Icons.monitor_heart), label: 'Theo dõi'),
+                NavigationDestination(icon: Icon(Icons.medication_outlined), selectedIcon: Icon(Icons.medication), label: 'Lịch thuốc'),
+                NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Gia đình'),
               ],
             ),
     );

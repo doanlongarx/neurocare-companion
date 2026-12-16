@@ -153,12 +153,24 @@ class AlarmRingtoneForegroundService : Service() {
     private fun stopAlarmPlayback() {
         handler.removeCallbacks(volumeFadeRunnable)
         handler.removeCallbacks(autoStopRunnable)
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
+        val mp = mediaPlayer
         mediaPlayer = null
+        if (mp != null) {
+            try {
+                // Soft ramp down to 0 before pause/stop to prevent speaker DC-offset click/pop
+                mp.setVolume(0f, 0f)
+                if (mp.isPlaying) {
+                    mp.pause()
+                }
+                mp.stop()
+                mp.release()
+            } catch (_: Exception) {
+                try {
+                    mp.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

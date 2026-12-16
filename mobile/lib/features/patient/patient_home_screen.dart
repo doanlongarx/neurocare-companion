@@ -338,7 +338,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                     child: Text(
                       health.iosLimitationWarning.isNotEmpty
                           ? health.iosLimitationWarning
-                          : 'Một số quyền báo thức/toàn màn hình/pin đang bị tắt. Người thân vui lòng nhấn giữ biểu tượng ổ khóa 3 giây để bật lại.',
+                          : 'Thiếu quyền chuông báo. Người nhà giữ biểu tượng ổ khóa 3 giây để bật.',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.cautionFg),
                     ),
                   ),
@@ -357,13 +357,13 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                         Icon(Icons.medication_liquid_rounded, size: 64, color: p.ctaPrimaryBg),
                         const SizedBox(height: 12),
                         Text(
-                          'Chưa có lịch uống thuốc nào sắp tới.',
+                          'Chưa có cữ thuốc nào',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.inkPrimary),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Text(
-                          'Kéo xuống để đồng bộ lịch mới từ máy Người chăm sóc.',
+                          'Kéo xuống để tải lịch mới',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 18, color: p.inkSecondary),
                         ),
@@ -388,9 +388,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                             const SizedBox(width: 14),
                             Expanded(
                               child: Text(
-                                'Đã xác nhận ${primaryDose.slotLabel}',
+                                'Đã uống xong',
                                 style: TextStyle(
-                                  fontSize: 28,
+                                  fontSize: 30,
                                   fontWeight: FontWeight.w900,
                                   color: p.confirmedFg,
                                 ),
@@ -398,11 +398,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
-                          'Đã xác nhận lúc ${primaryDose.items.first.actualTakenAtUtc != null ? _hhmm(primaryDose.items.first.actualTakenAtUtc!) : _hhmm(primaryDose.scheduledAtUtc)}.'
-                          '${nextDose != null ? ' Liều tiếp theo: ${nextDose.slotLabel} lúc ${_hhmm(nextDose.scheduledAtUtc)}.' : ''}',
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.confirmedFg, height: 1.4),
+                          '${primaryDose.slotLabel} • Lúc ${primaryDose.items.first.actualTakenAtUtc != null ? _hhmm(primaryDose.items.first.actualTakenAtUtc!) : _hhmm(primaryDose.scheduledAtUtc)}'
+                          '${nextDose != null ? '\nLần sau: ${_hhmm(nextDose.scheduledAtUtc)}' : ''}',
+                          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: p.confirmedFg, height: 1.4),
                         ),
                       ],
                     ),
@@ -425,31 +425,26 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                       children: [
                         Text(
                           primaryDose.isOverdueLate
-                              ? 'ĐÃ QUÁ GIỜ: ${primaryDose.slotLabel} (${_hhmm(primaryDose.scheduledAtUtc)})'
-                              : '${primaryDose.slotLabel} — ${_hhmm(primaryDose.scheduledAtUtc)}',
+                              ? 'Quá giờ • ${primaryDose.slotLabel}'
+                              : '${primaryDose.slotLabel} • ${_hhmm(primaryDose.scheduledAtUtc)}',
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w900,
                             color: primaryDose.isOverdueLate ? p.cautionFg : p.inkPrimary,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Gồm ${primaryDose.items.length} loại thuốc (chạm để xem ảnh viên thuốc thật và xác nhận từng loại):',
-                          style: TextStyle(fontSize: 20, color: p.inkSecondary),
-                        ),
                         const SizedBox(height: 14),
-                        // Pill photo thumbnails preview
+                        // Large visual pill photo thumbnails preview
                         Wrap(
                           spacing: 12,
                           runSpacing: 12,
                           children: primaryDose.items.map((it) {
                             return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: it.isConfirmed ? p.confirmedBg : p.canvas,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: p.border, width: 2),
+                                color: it.isConfirmed ? p.confirmedBg : p.halo,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: p.border, width: 1.5),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -457,24 +452,45 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                                   if (it.localPillPhotoPath != null &&
                                       File(it.localPillPhotoPath!).existsSync())
                                     ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(14),
                                       child: Image.file(
                                         File(it.localPillPhotoPath!),
-                                        width: 44,
-                                        height: 44,
+                                        width: 64,
+                                        height: 64,
                                         fit: BoxFit.cover,
                                       ),
                                     )
                                   else
-                                    Icon(Icons.medication, size: 32, color: p.ctaPrimaryBg),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    '${it.medicationName} (${AppCopy.formatPillQty(it.expectedQty)})',
-                                    style: TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800,
-                                      color: p.inkPrimary,
+                                    Container(
+                                      width: 56,
+                                      height: 56,
+                                      decoration: BoxDecoration(
+                                        color: p.surface,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Icon(Icons.medication_rounded, size: 32, color: p.inkPrimary),
                                     ),
+                                  const SizedBox(width: 12),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        it.medicationName,
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          color: p.inkPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        AppCopy.formatPillQty(it.expectedQty),
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.accentSage,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -487,12 +503,10 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
                           height: NeuroTypography.minPrimaryActionHeight,
                           child: ElevatedButton.icon(
                             onPressed: () => _openDoseScreen(primaryDose),
-                            icon: const Icon(Icons.medication_rounded, size: 36),
+                            icon: const Icon(Icons.medication_rounded, size: 34),
                             label: Text(
-                              primaryDose.isOverdueLate
-                                  ? 'MỞ HƯỚNG DẪN QUÁ GIỜ'
-                                  : 'MỞ ẢNH THUỐC & XÁC NHẬN',
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                              primaryDose.isOverdueLate ? 'Xem hướng dẫn' : 'Xem thuốc & Uống',
+                              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
                             ),
                           ),
                         ),
@@ -502,55 +516,55 @@ class _PatientHomeScreenState extends State<PatientHomeScreen>
 
                 const SizedBox(height: 24),
 
-                // 1-Tap Simple Symptom Log (Neutral PD & AD wording — NO Hauser name)
+                // Visual 1-Tap Mood / Motor Check-In (1-2 natural Vietnamese words + icon)
                 Text(
-                  'Cảm thấy hiện tại thế nào? (Chạm 1 lần để ghi lại)',
+                  'Hôm nay thấy sao?',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.inkPrimary),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
+                  spacing: 12,
+                  runSpacing: 12,
                   children: [
                     if (_clinicalProfile == 'PD' || _clinicalProfile == 'COMBINED') ...[
-                      _symptomButton(p, 'Khỏe / Đáp ứng thuốc (ON)', () => _logSymptom1Tap('PD_MOTOR', 'ON', 'Đáp ứng thuốc tốt (ON)')),
-                      _symptomButton(p, 'Chậm / Cứng người (OFF)', () => _logSymptom1Tap('PD_MOTOR', 'OFF', 'Chậm cứng (OFF)')),
-                      _symptomButton(p, 'Cử động không tự chủ', () => _logSymptom1Tap('PD_MOTOR', 'DYSKINESIA', 'Loạn động')),
+                      _symptomButton(p, '😊 Khỏe', () => _logSymptom1Tap('PD_MOTOR', 'ON', 'Khỏe (ON)')),
+                      _symptomButton(p, '🧍 Cứng', () => _logSymptom1Tap('PD_MOTOR', 'OFF', 'Cứng người (OFF)')),
+                      _symptomButton(p, '🌀 Run nhiều', () => _logSymptom1Tap('PD_MOTOR', 'DYSKINESIA', 'Loạn động / Run')),
                     ],
                     if (_clinicalProfile == 'AD' || _clinicalProfile == 'COMBINED') ...[
-                      _symptomButton(p, 'Bình tĩnh / Dễ chịu', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'CALM', 'Bình tĩnh')),
-                      _symptomButton(p, 'Bồn chồn buổi chiều', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'RESTLESS_SUNDOWNING', 'Bồn chồn buổi chiều')),
-                      _symptomButton(p, 'Khó ngủ / Mệt', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'POOR_SLEEP', 'Khó ngủ')),
+                      _symptomButton(p, '😌 Dễ chịu', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'CALM', 'Dễ chịu')),
+                      _symptomButton(p, '😟 Bồn chồn', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'RESTLESS_SUNDOWNING', 'Bồn chồn')),
+                      _symptomButton(p, '😴 Khó ngủ', () => _logSymptom1Tap('AD_BEHAVIOR_SLEEP', 'POOR_SLEEP', 'Khó ngủ')),
                     ],
                   ],
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
 
-                // Giant Quick-Call Caregiver button (>= 84dp height)
+                // Giant Quick-Call Family button (>= 84dp height)
                 SizedBox(
                   width: double.infinity,
                   height: NeuroTypography.minPrimaryActionHeight,
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: p.ctaPrimaryBg, width: 3),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      side: BorderSide(color: p.ctaPrimaryBg, width: 2.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
                     ),
                     onPressed: _callPrimaryCaregiver,
-                    icon: Icon(Icons.phone_rounded, size: 36, color: p.ctaPrimaryBg),
+                    icon: Icon(Icons.phone_rounded, size: 34, color: p.ctaPrimaryBg),
                     label: Text(
-                      'GỌI NGƯỜI THÂN',
+                      'Gọi người nhà',
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: p.ctaPrimaryBg),
                     ),
                   ),
                 ),
 
                 if (_pendingOutbox > 0) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
-                    'Đang lưu cục bộ $_pendingOutbox mục chờ đồng bộ khi có mạng (báo thức vẫn chạy bình thường).',
+                    'Chờ đồng bộ $_pendingOutbox mục khi có mạng',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: p.inkSecondary),
+                    style: TextStyle(fontSize: 15, color: p.inkSecondary),
                   ),
                 ],
               ],
