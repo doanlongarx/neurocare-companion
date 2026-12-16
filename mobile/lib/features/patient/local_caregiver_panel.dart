@@ -96,28 +96,68 @@ class _LocalCaregiverPanelState extends State<LocalCaregiverPanel>
 
   Future<void> _editServerUrl() async {
     final ctrl = TextEditingController(text: _serverUrl);
+    ConnectionTestResult? testRes;
+    bool testing = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Đổi địa chỉ Backend cục bộ'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'http://127.0.0.1:3000 hoặc http://<LAN_IP>:3000',
-            border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Đổi địa chỉ Backend cục bộ'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'http://192.168.1.42:3000 hoặc http://127.0.0.1:3000',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: testing
+                    ? null
+                    : () async {
+                        setDlg(() => testing = true);
+                        await widget.api.setBaseUrl(ctrl.text);
+                        final saved = await widget.api.getBaseUrl();
+                        ctrl.text = saved;
+                        final r = await widget.api.testServerConnection(saved);
+                        setDlg(() {
+                          testing = false;
+                          testRes = r;
+                        });
+                      },
+                icon: const Icon(Icons.network_check_rounded),
+                label: Text(testing ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'),
+              ),
+              if (testRes != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  testRes!.summaryVi,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: testRes!.ok ? Colors.green.shade800 : Colors.red.shade800,
+                  ),
+                ),
+              ],
+            ],
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+            ElevatedButton(
+              onPressed: () async {
+                await widget.api.setBaseUrl(ctrl.text);
+                if (ctx.mounted) Navigator.pop(ctx);
+                await _load();
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          ElevatedButton(
-            onPressed: () async {
-              await widget.api.setBaseUrl(ctrl.text);
-              if (ctx.mounted) Navigator.pop(ctx);
-              await _load();
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
   }

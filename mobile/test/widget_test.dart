@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neurocare_companion/core/i18n/app_strings.dart';
 import 'package:neurocare_companion/core/theme/neuro_theme.dart';
 import 'package:neurocare_companion/core/widgets/adaptive_confirm_button.dart';
+import 'package:neurocare_companion/data/remote/api_client.dart';
 import 'package:neurocare_companion/data/remote/app_update_service.dart';
 
 void main() {
@@ -40,6 +42,27 @@ void main() {
     expect(AppUpdateService.isNewerVersion('1.0.0', '0.9.9'), isTrue);
     expect(AppUpdateService.isNewerVersion('v0.1.0', '0.1.0'), isFalse);
     expect(AppUpdateService.isNewerVersion('0.0.9', '0.1.0'), isFalse);
+  });
+
+  test('Network error classifier distinguishes TIMEOUT, CONNECTION_REFUSED, CLEARTEXT_BLOCKED', () {
+    final t = NeuroCareApiClient.classifyNetworkError(
+      TimeoutException('timeout'),
+      'http://192.168.1.42:3000',
+    );
+    expect(t.code, 'TIMEOUT');
+
+    final r = NeuroCareApiClient.classifyNetworkError(
+      Exception('SocketException: Connection refused'),
+      'http://127.0.0.1:3000',
+    );
+    expect(r.code, 'CONNECTION_REFUSED');
+    expect(r.messageVi, contains('adb reverse'));
+
+    final c = NeuroCareApiClient.classifyNetworkError(
+      Exception('Cleartext HTTP traffic to 192.168.1.42 not permitted'),
+      'http://192.168.1.42:3000',
+    );
+    expect(c.code, 'CLEARTEXT_BLOCKED');
   });
 
   testWidgets(

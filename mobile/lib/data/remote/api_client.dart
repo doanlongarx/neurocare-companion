@@ -57,6 +57,23 @@ class ServerHealthNotifier extends ChangeNotifier {
   }
 }
 
+/// Structured diagnostic output for the Dev/Phase-1 "Kiểm tra kết nối" button.
+class ConnectionTestResult {
+  final bool ok;
+  final String code; // OK | TIMEOUT | CONNECTION_REFUSED | CLEARTEXT_BLOCKED | HOST_UNREACHABLE | HTTP_4XX | HTTP_5XX | INVALID_URL | UNKNOWN
+  final String summaryVi;
+  final String technicalDetail;
+  final int latencyMs;
+
+  const ConnectionTestResult({
+    required this.ok,
+    required this.code,
+    required this.summaryVi,
+    required this.technicalDetail,
+    required this.latencyMs,
+  });
+}
+
 class NeuroCareApiClient {
   static const _secure = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -68,18 +85,144 @@ class NeuroCareApiClient {
   static const _kDeviceId = 'neurocare_patient_device_id';
   static const _kDeviceToken = 'neurocare_patient_device_token';
 
+  /// Optional build-time default via `--dart-define=API_BASE_URL=http://<LAN_IP>:3000`.
+  /// Never hardcodes Android emulator `10.0.2.2`; editable inline on Login/Register in dev mode.
+  static const String compileTimeDefaultUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: '',
+  );
+
   final ServerHealthNotifier healthNotifier = ServerHealthNotifier();
   VoidCallback? onMembershipRevoked;
 
-  /// Defaults to http://127.0.0.1:3000 (works directly with `adb reverse tcp:3000 tcp:3000`),
-  /// easily switched to `http://<WINDOWS_LAN_IP>:3000` in Server Config for multi-device Wi-Fi tests.
   Future<String> getBaseUrl() async {
-    return (await _secure.read(key: _kBaseUrl)) ?? 'http://127.0.0.1:3000';
+    final saved = await _secure.read(key: _kBaseUrl);
+    if (saved != null && saved.trim().isNotEmpty) return saved.trim();
+    if (compileTimeDefaultUrl.trim().isNotEmpty) {
+      return compileTimeDefaultUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    }
+    return 'http://127.0.0.1:3000';
   }
 
   Future<void> setBaseUrl(String url) async {
-    final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
+    var clean = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (clean.isNotEmpty &&
+        !clean.startsWith('http://') &&
+        !clean.startsWith('https://')) {
+      clean = 'http://$clean';
+    }
     await _secure.write(key: _kBaseUrl, value: clean);
+  }
+
+  /// Classifies raw network / socket / HTTP errors into clear actionable Vietnamese + error code.
+  static ({String code, String messageVi}) classifyNetworkError(
+    Object err,
+    String targetUrl,
+  ) {
+    final raw = err.toString();
+    final lower = raw.toLowerCase();
+
+    if (err is TimeoutException || lower.contains('timed out') || lower.contains('timeout')) {
+      return (
+        code: 'TIMEOUT',
+        messageVi:
+            'Hết thời gian chờ [TIMEOUT] tới $targetUrl. Kiểm tra: (1) Backend đã chạy chưa, (2) Điện thoại & PC chung Wi-Fi chưa, (3) Windows Firewall đã mở cổng 3000 chưa.',
+      );
+    }
+    if (lower.contains('cleartext')) {
+      return (
+        code: 'CLEARTEXT_BLOCKED',
+        messageVi:
+            'Android chặn HTTP không mã hóa [CLEARTEXT_BLOCKED] tới $targetUrl. Kiểm tra đang cài bản debug có network_security_config.xml hoặc dùng HTTPS.',
+      );
+    }
+    if (lower.contains('connection refused')) {
+      final isLoopback = targetUrl.contains('127.0.0.1') || targetUrl.contains('localhost');
+      return (
+        code: 'CONNECTION_REFUSED',
+        messageVi: isLoopback
+            ? 'Kết nối bị từ chối [CONNECTION_REFUSED] tại $targetUrl. Trên máy Android thật qua Wi-Fi không dùng được 127.0.0.1 (chỉ dùng được khi cắm USB + chạy adb reverse tcp:3000 tcp:3000). Hãy nhập IP LAN của máy tính Windows (VD: http://192.168.1.42:3000).'
+            : 'Kết nối bị từ chối [CONNECTION_REFUSED] tại $targetUrl. Máy chủ Backend trên Windows chưa bật hoặc đang chạy khác cổng.',
+      );
+    }
+    if (lower.contains('failed host lookup') ||
+        lower.contains('no route to host') ||
+        lower.contains('network is unreachable') ||
+        lower.contains('socketexception')) {
+      return (
+        code: 'HOST_UNREACHABLE',
+        messageVi:
+            'Không tới được địa chỉ máy chủ [HOST_UNREACHABLE]: $targetUrl ($raw).',
+      );
+    }
+    return (
+      code: 'NETWORK_ERROR',
+      messageVi: 'Lỗi mạng [NETWORK_ERROR] tới $targetUrl: $raw',
+    );
+  }
+
+  /// Explicit diagnostic test against `<url>/v1/health` with real error classification.
+  Future<ConnectionTestResult> testServerConnection(String candidateUrl) async {
+    var clean = candidateUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (clean.isEmpty) {
+      return const ConnectionTestResult(
+        ok: false,
+        code: 'INVALID_URL',
+        summaryVi: 'Vui lòng nhập địa chỉ Server URL (VD: http://192.168.1.42:3000).',
+        technicalDetail: 'Empty URL',
+        latencyMs: 0,
+      );
+    }
+    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+      clean = 'http://$clean';
+    }
+    final uri = Uri.tryParse('$clean/v1/health');
+    if (uri == null || !uri.hasAuthority) {
+      return ConnectionTestResult(
+        ok: false,
+        code: 'INVALID_URL',
+        summaryVi: 'Địa chỉ URL không hợp lệ: $clean',
+        technicalDetail: 'Uri.tryParse failed',
+        latencyMs: 0,
+      );
+    }
+
+    final sw = Stopwatch()..start();
+    try {
+      final res = await http.get(uri).timeout(const Duration(seconds: 6));
+      sw.stop();
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        healthNotifier.recordSuccess();
+        return ConnectionTestResult(
+          ok: true,
+          code: 'OK_200',
+          summaryVi:
+              'Kết nối thành công [200 OK • ${sw.elapsedMilliseconds}ms] tới $clean (FCM: ${data['fcmMode']}, SMS: ${data['smsMode']}).',
+          technicalDetail: res.body,
+          latencyMs: sw.elapsedMilliseconds,
+        );
+      }
+      final bucket = res.statusCode >= 500 ? 'HTTP_5XX' : 'HTTP_4XX';
+      return ConnectionTestResult(
+        ok: false,
+        code: '${bucket}_${res.statusCode}',
+        summaryVi:
+            'Máy chủ phản hồi lỗi [$bucket • HTTP ${res.statusCode}] tại $clean/v1/health.',
+        technicalDetail: res.body,
+        latencyMs: sw.elapsedMilliseconds,
+      );
+    } catch (e) {
+      sw.stop();
+      final c = classifyNetworkError(e, clean);
+      return ConnectionTestResult(
+        ok: false,
+        code: c.code,
+        summaryVi: c.messageVi,
+        technicalDetail: e.toString(),
+        latencyMs: sw.elapsedMilliseconds,
+      );
+    }
   }
 
   Future<void> saveCaregiverTokens({
@@ -676,8 +819,11 @@ class NeuroCareApiClient {
     } on ApiException {
       rethrow;
     } catch (e) {
-      await healthNotifier.recordNetworkOrServerFailure('Không kết nối được máy chủ: $e');
-      throw ApiException(0, 'NETWORK_UNAVAILABLE', 'Không kết nối được máy chủ cục bộ.', {});
+      final diagnosed = classifyNetworkError(e, baseUrl);
+      await healthNotifier.recordNetworkOrServerFailure(
+        '[${diagnosed.code}] ${diagnosed.messageVi}',
+      );
+      throw ApiException(0, diagnosed.code, diagnosed.messageVi, {'raw': e.toString()});
     }
   }
 }

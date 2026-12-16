@@ -29,11 +29,12 @@ $ADB = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 ### Cách 2: Qua cùng mạng Wi-Fi LAN (khuyến nghị khi test đồng thời 2 máy thật: Bệnh nhân + Người chăm sóc)
 1. Đảm bảo máy tính Windows và cả 2 điện thoại Android cùng kết nối 1 mạng Wi-Fi (chế độ **Private Network** trên Windows).
 2. Lấy IP LAN từ cửa sổ `start-local-dev.ps1` (hoặc chạy `ipconfig`, ví dụ `192.168.1.25`).
-3. Mở cổng `3000` trên Windows Defender Firewall (chỉ cho mạng Private — chạy PowerShell quyền Administrator 1 lần):
+3. Mở cổng `3000` trên Windows Defender Firewall (cho phép toàn bộ mạng nội bộ `LocalSubnet`, hoạt động dù Wi-Fi Windows đang ở chế độ Public hay Private — chạy PowerShell quyền Administrator 1 lần):
    ```powershell
-   New-NetFirewallRule -DisplayName "NeuroCare Local Dev 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Profile Private -Action Allow
+   New-NetFirewallRule -DisplayName "NeuroCare Local Dev 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -RemoteAddress LocalSubnet -Profile Any -Action Allow
    ```
-4. Trong app **bản Debug** trên cả 2 máy Android, đổi Server Base URL sang **`http://192.168.1.25:3000`** *(bản `debug` đã cấu hình `src/debug/res/xml/network_security_config.xml` cho phép HTTP LAN trên Android 9+; bản `release` bắt buộc HTTPS TLS 1.3)*.
+4. Test trực tiếp trên **Chrome điện thoại** trước khi mở app: `http://<IP_WINDOWS>:3000/v1/health` (phải trả JSON `{"status":"ok", ...}`).
+5. Trong app **bản Debug** trên cả 2 máy Android, sửa Server URL ngay tại màn hình Đăng ký/Đăng nhập và bấm **"Kiểm tra kết nối"** *(bản `debug` đã cấu hình `src/debug/res/xml/network_security_config.xml` cho phép HTTP LAN trên Android 9+; bản `release` bắt buộc HTTPS TLS 1.3)*.
 
 ### Cài đặt APK Debug lên máy Android thật (Android 9+ / API 28+, `arm64-v8a` & `armeabi-v7a`)
 ```powershell

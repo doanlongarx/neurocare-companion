@@ -17,18 +17,30 @@ if ($LASTEXITCODE -ne 0) {
   Write-Host "[PG] PostgreSQL 16 is already running."
 }
 
-$lanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
+$lanIps = Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
   $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.PrefixOrigin -ne 'WellKnown'
-} | Select-Object -First 1 -ExpandProperty IPAddress)
+}
+$profiles = Get-NetConnectionProfile -ErrorAction SilentlyContinue
+$fwRule = Get-NetFirewallRule -DisplayName "NeuroCare Local Dev 3000" -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "=== LOCAL ANDROID TESTING ENDPOINTS ===" -ForegroundColor Cyan
-Write-Host "1) Qua cap USB (adb reverse):"
+Write-Host "1) Qua cap USB (adb reverse — khong phu thuoc Firewall Wi-Fi):"
 Write-Host "   & `"$sdkAdb`" reverse tcp:3000 tcp:3000"
 Write-Host "   -> App dung URL: http://127.0.0.1:3000"
-if ($lanIp) {
-  Write-Host "2) Qua cung mang Wi-Fi LAN (test dong thoi 2+ may Android that):"
-  Write-Host "   -> App dung URL: http://${lanIp}:3000"
+foreach ($ip in $lanIps) {
+  Write-Host "2) Qua cung mang Wi-Fi LAN ($($ip.InterfaceAlias)):"
+  Write-Host "   -> App dung URL    : http://$($ip.IPAddress):3000"
+  Write-Host "   -> Test tren Chrome: http://$($ip.IPAddress):3000/v1/health"
+}
+if (-not $fwRule) {
+  Write-Host ""
+  Write-Host "[CANH BAO FIREWALL] Chua co quy tac mo cong TCP 3000 tren Windows Firewall!" -ForegroundColor Yellow
+  foreach ($prof in $profiles) {
+    Write-Host "  Mang '$($prof.Name)' ($($prof.InterfaceAlias)) dang o che do: $($prof.NetworkCategory)" -ForegroundColor Yellow
+  }
+  Write-Host "  Neu Chrome dien thoai bi Timeout, chay 1 lan bang PowerShell (Run as Administrator):" -ForegroundColor Yellow
+  Write-Host "  New-NetFirewallRule -DisplayName 'NeuroCare Local Dev 3000' -Direction Inbound -Protocol TCP -LocalPort 3000 -RemoteAddress LocalSubnet -Profile Any -Action Allow" -ForegroundColor Green
 }
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""

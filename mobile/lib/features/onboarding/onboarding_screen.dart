@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/i18n/app_strings.dart';
@@ -38,10 +39,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _passCtrl = TextEditingController();
   final _pairCodeCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
+  final _serverUrlCtrl = TextEditingController();
   bool _isRegisterMode = true;
   String _chosenRole = 'PATIENT'; // PATIENT | CAREGIVER
   bool _loading = false;
+  bool _testingServer = false;
+  ConnectionTestResult? _connectionResult;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitialServerUrl();
+  }
+
+  Future<void> _loadInitialServerUrl() async {
+    final cur = await widget.api.getBaseUrl();
+    if (mounted) {
+      setState(() => _serverUrlCtrl.text = cur);
+    }
+  }
 
   @override
   void dispose() {
@@ -50,49 +67,110 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _passCtrl.dispose();
     _pairCodeCtrl.dispose();
     _pinCtrl.dispose();
+    _serverUrlCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveAndTestServerInline() async {
+    final raw = _serverUrlCtrl.text.trim();
+    setState(() {
+      _testingServer = true;
+      _connectionResult = null;
+    });
+    await widget.api.setBaseUrl(raw);
+    final saved = await widget.api.getBaseUrl();
+    _serverUrlCtrl.text = saved;
+    final res = await widget.api.testServerConnection(saved);
+    if (mounted) {
+      setState(() {
+        _testingServer = false;
+        _connectionResult = res;
+      });
+    }
   }
 
   Future<void> _showServerConfigDialog() async {
     final cur = await widget.api.getBaseUrl();
     final ctrl = TextEditingController(text: cur);
+    ConnectionTestResult? dlgRes;
+    bool testing = false;
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cấu hình địa chỉ máy chủ cục bộ (GĐ1)'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '• Cắm USB (adb reverse tcp:3000 tcp:3000): http://127.0.0.1:3000\n'
-              '• Cùng Wi-Fi LAN (test 2 máy thật): http://<IP_WINDOWS>:3000',
-              style: TextStyle(fontSize: 15),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Cấu hình địa chỉ máy chủ cục bộ (Dev/GĐ1)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '• Cùng Wi-Fi LAN (máy thật): http://<IP_WINDOWS>:3000\n'
+                  '• Cắm USB (chạy adb reverse tcp:3000 tcp:3000): http://127.0.0.1:3000',
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Server Base URL',
+                    hintText: 'http://192.168.1.42:3000',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: testing
+                        ? null
+                        : () async {
+                            setDlg(() => testing = true);
+                            await widget.api.setBaseUrl(ctrl.text);
+                            final saved = await widget.api.getBaseUrl();
+                            ctrl.text = saved;
+                            _serverUrlCtrl.text = saved;
+                            final r = await widget.api.testServerConnection(saved);
+                            setDlg(() {
+                              testing = false;
+                              dlgRes = r;
+                            });
+                          },
+                    icon: const Icon(Icons.network_check_rounded),
+                    label: Text(testing ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'),
+                  ),
+                ),
+                if (dlgRes != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    '[${dlgRes!.code}] ${dlgRes!.summaryVi}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: dlgRes!.ok ? Colors.green.shade800 : Colors.red.shade800,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(
-                labelText: 'Server Base URL',
-                border: OutlineInputBorder(),
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Đóng'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await widget.api.setBaseUrl(ctrl.text);
+                _serverUrlCtrl.text = await widget.api.getBaseUrl();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Lưu'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              await widget.api.setBaseUrl(ctrl.text);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
   }
@@ -136,6 +214,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
 
     try {
+      if (kDebugMode && _serverUrlCtrl.text.trim().isNotEmpty) {
+        await widget.api.setBaseUrl(_serverUrlCtrl.text.trim());
+      }
       final health = await widget.alarmBridge.checkSystemHealth();
       await widget.api.redeemPairingAsPatientDevice(
         codeOrToken: code,
@@ -161,15 +242,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _error = null;
     });
     try {
+      if (kDebugMode && _serverUrlCtrl.text.trim().isNotEmpty) {
+        await widget.api.setBaseUrl(_serverUrlCtrl.text.trim());
+      }
+      final ident = _emailCtrl.text.trim();
       if (_isRegisterMode) {
+        final isEmail = ident.contains('@');
         await widget.api.registerCaregiver(
-          email: _emailCtrl.text.trim(),
+          email: isEmail ? ident : null,
+          phone: isEmail ? null : ident,
           fullName: _nameCtrl.text.trim(),
           password: _passCtrl.text,
         );
       } else {
         await widget.api.loginCaregiver(
-          identifier: _emailCtrl.text.trim(),
+          identifier: ident,
           password: _passCtrl.text,
         );
       }
@@ -387,7 +474,109 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     _error = null;
                   }),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+
+                // Inline Dev / Phase 1 Server URL + Connection Diagnostics (shown ONLY in debug/dev builds)
+                if (kDebugMode) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.border, width: 1.5),
+                      boxShadow: p.softCardShadows,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.dns_rounded, size: 20, color: p.inkPrimary),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Máy chủ cục bộ (Chỉ hiện bản Dev / GĐ1)',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: p.inkPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _serverUrlCtrl,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: 'Server URL (VD: http://192.168.1.42:3000)',
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(72, 46),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              ),
+                              onPressed: _testingServer ? null : _saveAndTestServerInline,
+                              icon: _testingServer
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.network_check_rounded, size: 20),
+                              label: Text(
+                                _testingServer ? 'Đang kiểm tra...' : 'Kiểm tra kết nối',
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                            ),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(64, 46),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: () {
+                                _serverUrlCtrl.text = 'http://127.0.0.1:3000';
+                                _saveAndTestServerInline();
+                              },
+                              child: const Text('USB adb reverse', style: TextStyle(fontSize: 14)),
+                            ),
+                          ],
+                        ),
+                        if (_connectionResult != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: _connectionResult!.ok ? p.confirmedBg : p.softAlertBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _connectionResult!.ok
+                                    ? p.confirmedBorder
+                                    : p.softAlertBorder,
+                              ),
+                            ),
+                            child: Text(
+                              _connectionResult!.summaryVi,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: _connectionResult!.ok ? p.confirmedFg : p.softAlertFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
                 if (_error != null)
                   Container(
                     padding: const EdgeInsets.all(14),
