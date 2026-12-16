@@ -1,0 +1,39 @@
+# Local portable PostgreSQL data directory (never commit)
+.pgdata/
+
+# Local environment secrets & Firebase credentials (never commit to public repo!)
+.env
+.env.local
+backend/.env
+mobile/android/app/google-services.json
+mobile/ios/Runner/GoogleService-Info.plist
+firebase-service-account*.json
+*.jks
+*.keystore
+key.properties
+
+# Local media uploads (Phase 1 LocalDiskStorageProvider)
+backend/storage_local/
+
+# Machine-specific Flutter / Android Gradle local files
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/android/captures/
+mobile/android/gradle/wrapper/gradle-wrapper.jar
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.dart_tool/
+mobile/build/
+mobile/dist/
+mobile/ios/Flutter/ephemeral/
+mobile/ios/.symlinks/
+mobile/ios/Pods/
+
+# Node / Build / IDE artifacts
+node_modules/
+backend/dist/
+.dart_tool/
+build/
+*.log
+.DS_Store
+Thumbs.db

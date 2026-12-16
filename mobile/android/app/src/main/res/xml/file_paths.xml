@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Scoped strictly to app-private context.filesDir/updates/ for GitHub Release APK updates -->
+    <files-path name="app_updates" path="updates/" />
+</paths>
