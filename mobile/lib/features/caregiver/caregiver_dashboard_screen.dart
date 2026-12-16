@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/neuro_theme.dart';
+import '../../core/widgets/qr_scanner_screen.dart';
 import '../../data/local/encrypted_local_db.dart';
 import '../../data/remote/api_client.dart';
 import '../../data/remote/app_update_service.dart';
@@ -360,18 +360,20 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
               onPressed: () async {
                 final scanned = await Navigator.of(ctx).push<String>(
                   MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Quét mã QR mời chăm sóc')),
-                      body: MobileScanner(
-                        onDetect: (cap) {
-                          final v = cap.barcodes.firstOrNull?.rawValue;
-                          if (v != null && v.isNotEmpty) Navigator.of(ctx).pop(v);
-                        },
-                      ),
-                    ),
+                    builder: (_) => const QrScannerScreen(title: 'Quét mã QR mời chăm sóc'),
                   ),
                 );
-                if (scanned != null) codeCtrl.text = scanned;
+                if (scanned != null) {
+                  String displayCode = scanned.trim();
+                  try {
+                    if (displayCode.startsWith('{')) {
+                      final parsed = jsonDecode(displayCode) as Map<String, dynamic>;
+                      final human = parsed['code'] as String?;
+                      if (human != null && human.isNotEmpty) displayCode = human;
+                    }
+                  } catch (_) {}
+                  codeCtrl.text = displayCode;
+                }
               },
               icon: const Icon(Icons.qr_code_scanner),
               label: const Text('Quét mã QR'),

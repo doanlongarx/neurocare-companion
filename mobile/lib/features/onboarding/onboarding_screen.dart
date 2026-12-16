@@ -1,8 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/i18n/app_strings.dart';
 import '../../core/theme/neuro_theme.dart';
+import '../../core/widgets/qr_scanner_screen.dart';
 import '../../data/local/encrypted_local_db.dart';
 import '../../data/remote/api_client.dart';
 import '../../native_bridge/alarm_engine_bridge.dart';
@@ -90,21 +91,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _scanQrCode() async {
     final scanned = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Quét mã QR')),
-          body: MobileScanner(
-            onDetect: (capture) {
-              final raw = capture.barcodes.firstOrNull?.rawValue;
-              if (raw != null && raw.isNotEmpty) {
-                Navigator.of(context).pop(raw);
-              }
-            },
-          ),
-        ),
+        builder: (_) => const QrScannerScreen(title: 'Quét mã QR ghép đôi'),
       ),
     );
     if (scanned != null && mounted) {
-      setState(() => _pairCodeCtrl.text = scanned);
+      // Extract clean human code if QR is NeuroCare JSON so the field stays readable
+      String displayCode = scanned.trim();
+      try {
+        if (displayCode.startsWith('{')) {
+          final parsed = jsonDecode(displayCode) as Map<String, dynamic>;
+          final human = parsed['code'] as String?;
+          if (human != null && human.isNotEmpty) {
+            displayCode = human;
+          }
+        }
+      } catch (_) {}
+      setState(() {
+        _pairCodeCtrl.text = displayCode;
+        _error = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đã quét mã $displayCode — đặt PIN rồi bấm Kết nối ngay.')),
+      );
     }
   }
 
